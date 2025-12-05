@@ -1,0 +1,21 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Node/Frontend
+node_modules/
+dist/
+build/
+
+# System
+.DS_Store
+Thumbs.db
+
+# Project Specific
+logs/
+firecracker-v1.10.1-x86_64.tgz
+release-v1.10.1-x86_64/
+setup.log
+assets/*.ext4

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Monitoring Dashboard - Firecracker Executor</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-healthy {
+            background: #10b981;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 8px;
+        }
+
+        .stat-subtext {
+            font-size: 0.85em;
+            color: #9ca3af;
+        }
+
+        .stat-icon {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 20px;
+        }
+
+        .charts-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .language-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .language-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .language-name {
+            font-size: 1.1em;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .language-count {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .refresh-info {
+            text-align: center;
+            color: white;
+            margin-top: 20px;
+            opacity: 0.8;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .badge-success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .badge-warning {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .badge-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        canvas {
+            max-height: 300px;
+        }
+
+        .error-message {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔥 System Monitoring Dashboard</h1>
+            <p>
+                <span class="status-indicator status-healthy"></span>
+                Real-time monitoring of Firecracker Code Executor
+            </p>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <!-- Key Metrics -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-label">Total Submissions</div>
+                <div class="stat-value" id="totalSubmissions">0</div>
+                <div class="stat-subtext">All time</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-label">Jobs Completed</div>
+                <div class="stat-value" id="jobsCompleted">0</div>
+                <div class="stat-subtext">
+                    <span class="badge badge-success" id="successRate">0%</span>
+                    success rate
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">❌</div>
+                <div class="stat-label">Jobs Failed</div>
+                <div class="stat-value" id="jobsFailed">0</div>
+                <div class="stat-subtext">
+                    <span class="badge badge-warning" id="failureRate">0%</span>
+                    failure rate
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">🖥️</div>
+                <div class="stat-label">Active VMs</div>
+                <div class="stat-value" id="activeVMs">0</div>
+                <div class="stat-subtext">Currently executing</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">⏱️</div>
+                <div class="stat-label">Avg Execution Time</div>
+                <div class="stat-value" id="avgExecTime">0</div>
+                <div class="stat-subtext">milliseconds</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon">📋</div>
+                <div class="stat-label">Queue Length</div>
+                <div class="stat-value" id="queueLength">0</div>
+                <div class="stat-subtext">
+                    <span class="badge badge-info" id="queueStatus">Idle</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-row">
+            <div class="chart-container">
+                <div class="chart-title">Job Status Distribution</div>
+                <canvas id="statusChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">Execution Timeline (Last 20 Updates)</div>
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Language Statistics -->
+        <div class="chart-container">
+            <div class="chart-title">Language Statistics</div>
+            <div class="language-stats">
+                <div class="language-card">
+                    <div class="language-name">🐍 Python</div>
+                    <div class="language-count" id="pythonCount">0</div>
+                    <div style="font-size: 0.9em; margin-top: 5px;" id="pythonCompleted">0 completed</div>
+                </div>
+                <div class="language-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                    <div class="language-name">⚡ C++</div>
+                    <div class="language-count" id="cppCount">0</div>
+                    <div style="font-size: 0.9em; margin-top: 5px;" id="cppCompleted">0 completed</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Chart -->
+        <div class="chart-container">
+            <div class="chart-title">System Performance</div>
+            <canvas id="performanceChart"></canvas>
+        </div>
+
+        <div class="refresh-info">
+            📡 Auto-refreshing every 2 seconds | Last update: <span id="lastUpdate">Never</span>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+        
+        // Chart instances
+        let statusChart, timelineChart, performanceChart;
+        
+        // Data storage for timeline
+        let timelineData = {
+            labels: [],
+            completed: [],
+            failed: [],
+            active: []
+        };
+
+        // Initialize charts
+        function initCharts() {
+            // Status Pie Chart
+            const statusCtx = document.getElementById('statusChart').getContext('2d');
+            statusChart = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Completed', 'Failed', 'In Queue'],
+                    datasets: [{
+                        data: [0, 0, 0],
+                        backgroundColor: ['#10b981', '#ef4444', '#f59e0b'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        }
+                    }
+                }
+            });
+
+            // Timeline Chart
+            const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+            timelineChart = new Chart(timelineCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Completed',
+                            data: [],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Failed',
+                            data: [],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+
+            // Performance Chart
+            const perfCtx = document.getElementById('performanceChart').getContext('2d');
+            performanceChart = new Chart(perfCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Active VMs', 'Queue Length', 'Avg Exec Time (ms)'],
+                    datasets: [{
+                        label: 'Current Value',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#667eea', '#f59e0b', '#06b6d4'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update dashboard with metrics
+        async function updateDashboard() {
+            try {
+                const response = await fetch(`${API_BASE}/metrics`);
+                if (!response.ok) throw new Error('Failed to fetch metrics');
+                
+                const metrics = await response.json();
+                
+                // Update stat cards
+                document.getElementById('totalSubmissions').textContent = metrics.submissions_total || 0;
+                document.getElementById('jobsCompleted').textContent = metrics.jobs_completed || 0;
+                document.getElementById('jobsFailed').textContent = metrics.jobs_failed || 0;
+                document.getElementById('activeVMs').textContent = metrics.active_vms || 0;
+                document.getElementById('avgExecTime').textContent = 
+                    Math.round(metrics.avg_execution_time_ms || 0);
+                document.getElementById('queueLength').textContent = metrics.queue_length || 0;
+                
+                // Update success/failure rates
+                document.getElementById('successRate').textContent = 
+                    `${metrics.success_rate || 0}%`;
+                document.getElementById('failureRate').textContent = 
+                    `${(100 - (metrics.success_rate || 0)).toFixed(2)}%`;
+                
+                // Update queue status badge
+                const queueStatus = document.getElementById('queueStatus');
+                if (metrics.queue_length > 10) {
+                    queueStatus.textContent = 'Busy';
+                    queueStatus.className = 'badge badge-warning';
+                } else if (metrics.queue_length > 0) {
+                    queueStatus.textContent = 'Processing';
+                    queueStatus.className = 'badge badge-info';
+                } else {
+                    queueStatus.textContent = 'Idle';
+                    queueStatus.className = 'badge badge-success';
+                }
+                
+                // Update language stats
+                if (metrics.by_language) {
+                    document.getElementById('pythonCount').textContent = 
+                        metrics.by_language.python.submitted || 0;
+                    document.getElementById('pythonCompleted').textContent = 
+                        `${metrics.by_language.python.completed || 0} completed`;
+                    
+                    document.getElementById('cppCount').textContent = 
+                        metrics.by_language.cpp.submitted || 0;
+                    document.getElementById('cppCompleted').textContent = 
+                        `${metrics.by_language.cpp.completed || 0} completed`;
+                }
+                
+                // Update status chart
+                statusChart.data.datasets[0].data = [
+                    metrics.jobs_completed || 0,
+                    metrics.jobs_failed || 0,
+                    metrics.queue_length || 0
+                ];
+                statusChart.update();
+                
+                // Update timeline (keep last 20 data points)
+                const timestamp = new Date().toLocaleTimeString();
+                timelineData.labels.push(timestamp);
+                timelineData.completed.push(metrics.jobs_completed || 0);
+                timelineData.failed.push(metrics.jobs_failed || 0);
+                
+                if (timelineData.labels.length > 20) {
+                    timelineData.labels.shift();
+                    timelineData.completed.shift();
+                    timelineData.failed.shift();
+                }
+                
+                timelineChart.data.labels = timelineData.labels;
+                timelineChart.data.datasets[0].data = timelineData.completed;
+                timelineChart.data.datasets[1].data = timelineData.failed;
+                timelineChart.update();
+                
+                // Update performance chart
+                performanceChart.data.datasets[0].data = [
+                    metrics.active_vms || 0,
+                    metrics.queue_length || 0,
+                    Math.round(metrics.avg_execution_time_ms || 0)
+                ];
+                performanceChart.update();
+                
+                // Update last update time
+                document.getElementById('lastUpdate').textContent = 
+                    new Date().toLocaleTimeString();
+                
+                // Hide error message
+                document.getElementById('errorMessage').style.display = 'none';
+                
+            } catch (error) {
+                console.error('Error fetching metrics:', error);
+                const errorMsg = document.getElementById('errorMessage');
+                errorMsg.textContent = `⚠️ Connection Error: ${error.message}. Make sure the API server is running.`;
+                errorMsg.style.display = 'block';
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            updateDashboard();
+            
+            // Auto-refresh every 2 seconds
+            setInterval(updateDashboard, 2000);
+        });
+    </script>
+</body>
+</html>

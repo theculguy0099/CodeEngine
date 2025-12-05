@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firecracker Code Executor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header .header-content {
+            text-align: left;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .dashboard-button {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.2s;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .dashboard-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            min-height: 600px;
+        }
+
+        .editor-section {
+            border-right: 2px solid #e0e0e0;
+        }
+
+        .section-header {
+            background: #f5f5f5;
+            padding: 15px 20px;
+            border-bottom: 2px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-header h2 {
+            font-size: 1.3em;
+            color: #333;
+        }
+
+        .language-selector {
+            padding: 8px 15px;
+            border: 2px solid #667eea;
+            border-radius: 6px;
+            background: white;
+            color: #667eea;
+            font-size: 1em;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .language-selector:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        #editor-container {
+            height: 500px;
+        }
+
+        .controls {
+            padding: 20px;
+            background: #f9f9f9;
+            border-top: 2px solid #e0e0e0;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .input-group label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .input-group input {
+            padding: 8px 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            width: 100px;
+            font-size: 0.95em;
+        }
+
+        .results-section {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .results-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9em;
+            margin-bottom: 15px;
+        }
+
+        .status-queued { background: #ffc107; color: #000; }
+        .status-processing { background: #17a2b8; color: white; }
+        .status-running { background: #007bff; color: white; }
+        .status-completed { background: #28a745; color: white; }
+        .status-failed { background: #dc3545; color: white; }
+        .status-error { background: #dc3545; color: white; }
+        .status-wrong_answer { background: #ff9800; color: white; }
+        .status-timeout { background: #f44336; color: white; }
+
+        .result-card {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+
+        .result-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .test-case {
+            background: white;
+            border: 1px solid #e0e0e0;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+
+        .test-case.passed {
+            border-left: 4px solid #28a745;
+        }
+
+        .test-case.failed {
+            border-left: 4px solid #dc3545;
+        }
+
+        .test-case-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .test-case-details {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1>🔥 Firecracker Code Executor</h1>
+                <p>Lightning-fast code execution with hardware-level isolation</p>
+            </div>
+            <a href="http://localhost:8000/dashboard" target="_blank" class="dashboard-button">
+                📊 Dashboard
+            </a>
+        </header>
+
+        <div class="main-content">
+            <!-- Editor Section -->
+            <div class="editor-section">
+                <div class="section-header">
+                    <h2>Code Editor</h2>
+                    <select id="language" class="language-selector">
+                        <option value="PYTHON">Python</option>
+                        <option value="CPP">C++</option>
+                    </select>
+                </div>
+                <div id="editor-container"></div>
+                <div class="controls">
+                    <button id="submit-btn" class="btn btn-primary">
+                        🚀 Submit Code
+                    </button>
+                    <button id="clear-btn" class="btn btn-secondary">
+                        🗑️ Clear
+                    </button>
+                    <button id="add-test-btn" class="btn btn-secondary">
+                        ➕ Add Test
+                    </button>
+                    <div class="input-group">
+                        <label>Time Limit:</label>
+                        <input type="number" id="time-limit" value="5000" min="1000" max="30000" step="1000">
+                        <span>ms</span>
+                    </div>
+                    <div class="input-group">
+                        <label>Memory:</label>
+                        <input type="number" id="memory-limit" value="128" min="64" max="512" step="64">
+                        <span>MB</span>
+                    </div>
+                </div>
+                
+                <!-- Test Cases Section -->
+                <div style="padding: 15px 20px; background: #f9f9f9; border-top: 2px solid #e0e0e0;">
+                    <h3 style="margin-bottom: 10px; font-size: 1.1em;">Test Cases</h3>
+                    <div id="test-cases-container">
+                        <div class="test-case-input" data-index="0">
+                            <div style="display: flex; gap: 10px; margin-bottom: 10px; align-items: center;">
+                                <span style="font-weight: 600; min-width: 80px;">Test #1:</span>
+                                <input type="text" placeholder="Input" class="test-input" style="flex: 1; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                                <input type="text" placeholder="Expected Output" class="test-output" style="flex: 1; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                                <button class="remove-test-btn" style="padding: 6px 12px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer;">✕</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section">
+                <div class="section-header">
+                    <h2>Execution Results</h2>
+                </div>
+                <div class="results-content" id="results">
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <h3>No results yet</h3>
+                        <p>Submit your code to see execution results</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monaco Editor -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+    
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let editor;
+        let currentJobId = null;
+
+        // Sample codes for different languages
+        const sampleCodes = {
+            PYTHON: `def solution(n):
+    """Return the nth Fibonacci number"""
+    if n <= 1:
+        return n
+    return solution(n-1) + solution(n-2)
+
+# Test cases
+print(solution(10))`,
+            CPP: `#include <iostream>
+using namespace std;
+
+int fibonacci(int n) {
+    if (n <= 1) return n;
+    return fibonacci(n-1) + fibonacci(n-2);
+}
+
+int main() {
+    cout << fibonacci(10) << endl;
+    return 0;
+}`
+        };
+
+        // Language to Monaco language mapping
+        const monacoLanguages = {
+            PYTHON: 'python',
+            CPP: 'cpp'
+        };
+
+        // Initialize Monaco Editor
+        require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' } });
+        
+        require(['vs/editor/editor.main'], function () {
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: sampleCodes.PYTHON,
+                language: 'python',
+                theme: 'vs-dark',
+                automaticLayout: true,
+                fontSize: 14,
+                minimap: { enabled: true },
+                scrollBeyondLastLine: false
+            });
+        });
+
+        // Language change handler
+        document.getElementById('language').addEventListener('change', (e) => {
+            const lang = e.target.value;
+            editor.setValue(sampleCodes[lang]);
+            monaco.editor.setModelLanguage(editor.getModel(), monacoLanguages[lang]);
+        });
+
+        // Clear button
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            editor.setValue('');
+        });
+
+        // Add test case button
+        let testCaseCount = 1;
+        document.getElementById('add-test-btn').addEventListener('click', () => {
+            const container = document.getElementById('test-cases-container');
+            const newTest = document.createElement('div');
+            newTest.className = 'test-case-input';
+            newTest.setAttribute('data-index', testCaseCount);
+            newTest.innerHTML = `
+                <div style="display: flex; gap: 10px; margin-bottom: 10px; align-items: center;">
+                    <span style="font-weight: 600; min-width: 80px;">Test #${testCaseCount + 1}:</span>
+                    <input type="text" placeholder="Input" class="test-input" style="flex: 1; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                    <input type="text" placeholder="Expected Output" class="test-output" style="flex: 1; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+                    <button class="remove-test-btn" style="padding: 6px 12px; background: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer;">✕</button>
+                </div>
+            `;
+            container.appendChild(newTest);
+            testCaseCount++;
+            
+            // Add remove handler
+            newTest.querySelector('.remove-test-btn').addEventListener('click', () => {
+                newTest.remove();
+                updateTestNumbers();
+            });
+        });
+
+        // Initial remove button handler
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('remove-test-btn')) {
+                const testCase = e.target.closest('.test-case-input');
+                if (document.querySelectorAll('.test-case-input').length > 1) {
+                    testCase.remove();
+                    updateTestNumbers();
+                } else {
+                    alert('At least one test case is required!');
+                }
+            }
+        });
+
+        function updateTestNumbers() {
+            document.querySelectorAll('.test-case-input').forEach((test, index) => {
+                test.querySelector('span').textContent = `Test #${index + 1}:`;
+            });
+        }
+
+        // Submit button
+        document.getElementById('submit-btn').addEventListener('click', async () => {
+            const code = editor.getValue();
+            const language = document.getElementById('language').value;
+            const timeLimit = parseInt(document.getElementById('time-limit').value);
+            const memoryLimit = parseInt(document.getElementById('memory-limit').value);
+
+            if (!code.trim()) {
+                alert('Please write some code first!');
+                return;
+            }
+
+            // Collect test cases
+            const testCases = [];
+            document.querySelectorAll('.test-case-input').forEach(test => {
+                const input = test.querySelector('.test-input').value;
+                const expectedOutput = test.querySelector('.test-output').value;
+                if (expectedOutput) {  // Only add if expected output is provided
+                    testCases.push({
+                        input: input,
+                        expected_output: expectedOutput,
+                        timeout_ms: timeLimit
+                    });
+                }
+            });
+
+            if (testCases.length === 0) {
+                alert('Please add at least one test case with expected output!');
+                return;
+            }
+
+            // Show loading state
+            showLoading();
+
+            try {
+                // Submit code
+                const response = await fetch(`${API_URL}/submit`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        language: language.toLowerCase(),
+                        code: code,
+                        problem_id: 'demo',
+                        test_cases: testCases,
+                        time_limit_ms: timeLimit,
+                        memory_limit_mb: memoryLimit
+                    })
+                });
+
+                const result = await response.json();
+                currentJobId = result.submission_id;
+
+                // Poll for results
+                pollResults(currentJobId);
+
+            } catch (error) {
+                showError('Failed to submit code: ' + error.message);
+            }
+        });
+
+        function showLoading() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = `
+                <div style="text-align: center; padding: 40px;">
+                    <div class="loader"></div>
+                    <p style="margin-top: 20px; color: #666;">Executing code in Firecracker VM...</p>
+                </div>
+            `;
+        }
+
+        async function pollResults(jobId) {
+            try {
+                const response = await fetch(`${API_URL}/status/${jobId}`);
+                const result = await response.json();
+
+                // Show current status
+                displayResults(result);
+
+                // Continue polling if not completed
+                if (['queued', 'processing', 'running'].includes(result.status.toLowerCase())) {
+                    setTimeout(() => pollResults(jobId), 1000);
+                }
+
+            } catch (error) {
+                showError('Failed to fetch results: ' + error.message);
+            }
+        }
+
+        function displayResults(result) {
+            const resultsDiv = document.getElementById('results');
+            
+            let html = `
+                <div class="result-card">
+                    <h3>Job ID: ${result.job_id}</h3>
+                    <div class="status-badge status-${result.status.toLowerCase()}">
+                        ${result.status.toUpperCase()}
+                    </div>
+                </div>
+            `;
+
+            if (result.execution_details) {
+                const details = result.execution_details;
+                
+                html += `
+                    <div class="result-card">
+                        <h3>⚡ Performance Metrics</h3>
+                        ${details.vm_boot_time_ms ? `<p><strong>VM Boot Time:</strong> ${details.vm_boot_time_ms}ms</p>` : ''}
+                        ${details.compilation_time_ms ? `<p><strong>Compilation Time:</strong> ${details.compilation_time_ms}ms</p>` : ''}
+                        ${details.total_execution_time_ms ? `<p><strong>Total Execution:</strong> ${details.total_execution_time_ms}ms</p>` : ''}
+                        ${details.peak_memory_mb ? `<p><strong>Peak Memory:</strong> ${details.peak_memory_mb.toFixed(2)}MB</p>` : ''}
+                        ${details.vm_id ? `<p style="font-size: 0.9em; color: #666;"><strong>VM ID:</strong> ${details.vm_id}</p>` : ''}
+                    </div>
+                `;
+
+                // Display test results
+                if (details.test_results && details.test_results.length > 0) {
+                    const passedCount = details.test_results.filter(t => t.status === 'passed').length;
+                    const totalCount = details.test_results.length;
+                    
+                    html += `
+                        <div class="result-card">
+                            <h3>🧪 Test Results (${passedCount}/${totalCount} Passed)</h3>
+                    `;
+                    
+                    details.test_results.forEach((testCase, index) => {
+                        const isPassed = testCase.status === 'passed';
+                        const statusClass = isPassed ? 'passed' : 'failed';
+                        const statusIcon = isPassed ? '✅' : '❌';
+                        const statusText = testCase.status.replace('_', ' ').toUpperCase();
+                        
+                        html += `
+                            <div class="test-case ${statusClass}">
+                                <div class="test-case-header">
+                                    <span><strong>Test Case #${index + 1}</strong></span>
+                                    <span>${statusIcon} ${statusText}</span>
+                                </div>
+                                <div class="test-case-details">
+                                    <p><strong>Time:</strong> ${testCase.execution_time_ms}ms | <strong>Memory:</strong> ${testCase.memory_used_mb.toFixed(2)}MB</p>
+                                    ${testCase.actual_output ? `
+                                        <p><strong>Output:</strong></p>
+                                        <pre>${escapeHtml(testCase.actual_output)}</pre>
+                                    ` : ''}
+                                    ${testCase.error_message ? `
+                                        <p style="color: #dc3545; margin-top: 8px;"><strong>Error:</strong></p>
+                                        <pre style="background: #ffe6e6; color: #d32f2f; padding: 8px; border-radius: 4px;">${escapeHtml(testCase.error_message)}</pre>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += '</div>';
+                }
+            }
+
+            if (result.error_message) {
+                html += `
+                    <div class="result-card" style="border-left-color: #dc3545;">
+                        <h3 style="color: #dc3545;">❌ Execution Error</h3>
+                        <pre>${escapeHtml(result.error_message)}</pre>
+                    </div>
+                `;
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+
+        function showError(message) {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = `
+                <div class="result-card" style="border-left-color: #dc3545;">
+                    <h3 style="color: #dc3545;">Error</h3>
+                    <p>${escapeHtml(message)}</p>
+                </div>
+            `;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
